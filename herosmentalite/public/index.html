@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Accès Formation – Herosmentalite</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700&display=swap');
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --black: #0a0a0a; --gold: #C9A84C; --gold-light: #e8c96a;
+    --white: #f5f5f0; --gray: #1a1a1a; --gray2: #2a2a2a; --text-muted: #888;
+  }
+  body {
+    background: var(--black); color: var(--white);
+    font-family: 'Inter', sans-serif;
+    min-height: 100vh; display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    padding: 24px;
+    background: radial-gradient(ellipse at 50% 0%, #1a1200 0%, var(--black) 65%);
+  }
+
+  .logo {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.4rem; color: var(--gold);
+    letter-spacing: 0.15em; margin-bottom: 48px;
+  }
+
+  .card {
+    background: var(--gray);
+    border: 1px solid var(--gray2);
+    border-radius: 20px;
+    padding: 40px 36px;
+    width: 100%; max-width: 440px;
+    text-align: center;
+  }
+
+  .lock-icon {
+    font-size: 2.5rem; margin-bottom: 20px;
+  }
+
+  .card-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 2rem; margin-bottom: 8px;
+  }
+  .card-title span { color: var(--gold); }
+
+  .card-sub {
+    font-size: 0.87rem; color: var(--text-muted);
+    margin-bottom: 32px; line-height: 1.6;
+  }
+
+  .field { margin-bottom: 16px; text-align: left; }
+  .field label {
+    display: block; font-size: 0.75rem; font-weight: 700;
+    letter-spacing: 0.1em; text-transform: uppercase;
+    color: var(--text-muted); margin-bottom: 8px;
+  }
+  .field input {
+    width: 100%; background: var(--black);
+    border: 1.5px solid var(--gray2); border-radius: 10px;
+    padding: 14px 16px; color: var(--white);
+    font-family: 'Inter', sans-serif; font-size: 0.95rem;
+    transition: border-color 0.2s; outline: none;
+    text-transform: uppercase; letter-spacing: 0.05em;
+  }
+  .field input:focus { border-color: var(--gold); }
+  .field input::placeholder { color: #444; text-transform: none; letter-spacing: 0; }
+
+  .btn {
+    width: 100%;
+    background: linear-gradient(135deg, var(--gold), var(--gold-light));
+    color: var(--black); border: none; border-radius: 12px;
+    padding: 16px; cursor: pointer;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.2rem; letter-spacing: 0.08em;
+    transition: opacity 0.2s, transform 0.1s;
+    margin-top: 8px;
+  }
+  .btn:hover { opacity: 0.9; transform: translateY(-1px); }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+  .error-msg {
+    background: rgba(220, 53, 69, 0.1);
+    border: 1px solid rgba(220, 53, 69, 0.3);
+    border-radius: 10px; padding: 12px 16px;
+    font-size: 0.85rem; color: #ff6b7a;
+    margin-top: 14px; display: none;
+  }
+  .error-msg.show { display: block; }
+
+  .help-text {
+    margin-top: 24px; font-size: 0.78rem;
+    color: var(--text-muted); line-height: 1.6;
+  }
+  .help-text a {
+    color: var(--gold); text-decoration: none;
+  }
+  .help-text a:hover { text-decoration: underline; }
+
+  .spinner {
+    display: inline-block; width: 18px; height: 18px;
+    border: 2px solid rgba(0,0,0,0.3);
+    border-top-color: rgba(0,0,0,0.8);
+    border-radius: 50%; animation: spin 0.6s linear infinite;
+    vertical-align: middle; margin-right: 8px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+
+<div class="logo">Herosmentalite</div>
+
+<div class="card">
+  <div class="lock-icon">🔐</div>
+  <div class="card-title">Accès <span>Formation</span></div>
+  <p class="card-sub">
+    Entre le code d'accès reçu par email après ton paiement pour débloquer ta formation.
+  </p>
+
+  <div class="field">
+    <label>Ton code d'accès</label>
+    <input type="text" id="tokenInput" placeholder="Ex: TOK-XXXX-XXXX" autocomplete="off" spellcheck="false" />
+  </div>
+
+  <button class="btn" id="accessBtn" onclick="checkToken()">
+    🔓 Accéder à ma formation
+  </button>
+
+  <div class="error-msg" id="errorMsg"></div>
+
+  <p class="help-text">
+    Tu n'as pas encore de code ?
+    <a href="https://buy.stripe.com/14A8wQ2zq2YfeRQ3obbbG02" target="_blank">Achète ta formation ici →</a><br><br>
+    Problème d'accès ?
+    <a href="mailto:contact@herosmentalite.com">Contacte le support</a>
+  </p>
+</div>
+
+<script>
+  // Vérifie si une session valide existe déjà
+  window.addEventListener('load', async () => {
+    const session = sessionStorage.getItem('hm_session');
+    if (session) {
+      try {
+        const res = await fetch('/.netlify/functions/check-session', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ session })
+        });
+        const data = await res.json();
+        if (data.valid) {
+          window.location.href = '/formation.html?s=' + encodeURIComponent(session);
+          return;
+        }
+      } catch(e) {}
+      sessionStorage.removeItem('hm_session');
+    }
+  });
+
+  // Permet d'appuyer sur Entrée
+  document.getElementById('tokenInput').addEventListener('keypress', (e) => {
+    if (e.key === 'Enter') checkToken();
+  });
+
+  async function checkToken() {
+    const btn = document.getElementById('accessBtn');
+    const input = document.getElementById('tokenInput');
+    const errorMsg = document.getElementById('errorMsg');
+    const token = input.value.trim();
+
+    if (!token) {
+      showError('Entre ton code d\'accès.');
+      return;
+    }
+
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span> Vérification...';
+    errorMsg.classList.remove('show');
+
+    try {
+      const res = await fetch('/.netlify/functions/verify-token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token })
+      });
+      const data = await res.json();
+
+      if (data.success) {
+        // Stocke la session (durée: onglet seulement pour + sécurité)
+        sessionStorage.setItem('hm_session', data.session);
+        btn.innerHTML = '✅ Accès accordé ! Redirection...';
+        setTimeout(() => {
+          window.location.href = '/formation.html?s=' + encodeURIComponent(data.session);
+        }, 800);
+      } else {
+        showError(data.error || 'Token invalide.');
+        btn.disabled = false;
+        btn.innerHTML = '🔓 Accéder à ma formation';
+      }
+    } catch(e) {
+      showError('Erreur de connexion. Réessaie.');
+      btn.disabled = false;
+      btn.innerHTML = '🔓 Accéder à ma formation';
+    }
+  }
+
+  function showError(msg) {
+    const el = document.getElementById('errorMsg');
+    el.textContent = '❌ ' + msg;
+    el.classList.add('show');
+  }
+</script>
+
+</body>
+</html>

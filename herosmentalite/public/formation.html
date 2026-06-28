@@ -1,0 +1,898 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ma Formation – Herosmentalite</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700&display=swap');
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --black: #0a0a0a; --gold: #C9A84C; --gold-light: #e8c96a;
+    --white: #f5f5f0; --gray: #1a1a1a; --gray2: #2a2a2a; --text-muted: #888;
+  }
+
+  /* ============================================================
+     PROTECTION — Désactive sélection, clic droit, impression
+     ============================================================ */
+  body {
+    -webkit-user-select: none;
+    -moz-user-select: none;
+    -ms-user-select: none;
+    user-select: none;
+  }
+  @media print {
+    body { display: none !important; }
+  }
+
+  /* ============================================================
+     WATERMARK DYNAMIQUE (affiché via JS avec email acheteur)
+     ============================================================ */
+  #watermark {
+    position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+    pointer-events: none; z-index: 9999;
+    display: flex; align-items: center; justify-content: center;
+    overflow: hidden;
+  }
+  #watermark-text {
+    font-family: 'Inter', sans-serif;
+    font-size: clamp(10px, 2vw, 16px);
+    font-weight: 600;
+    color: rgba(201, 168, 76, 0.07);
+    text-align: center;
+    transform: rotate(-35deg);
+    white-space: nowrap;
+    letter-spacing: 0.05em;
+    line-height: 3;
+    width: 200%;
+    word-spacing: 3em;
+  }
+
+  /* ============================================================
+     LOADING SCREEN
+     ============================================================ */
+  #loading-screen {
+    position: fixed; inset: 0; background: var(--black);
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    z-index: 10000;
+  }
+  .loading-logo {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.8rem; color: var(--gold);
+    letter-spacing: 0.15em; margin-bottom: 32px;
+  }
+  .loading-spinner {
+    width: 40px; height: 40px;
+    border: 3px solid rgba(201,168,76,0.2);
+    border-top-color: var(--gold);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ============================================================
+     ACCESS DENIED
+     ============================================================ */
+  #access-denied {
+    position: fixed; inset: 0; background: var(--black);
+    display: none; flex-direction: column;
+    align-items: center; justify-content: center;
+    z-index: 10000; padding: 24px; text-align: center;
+  }
+  #access-denied h2 {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 2rem; color: var(--white); margin: 16px 0 8px;
+  }
+  #access-denied p { color: var(--text-muted); font-size: 0.9rem; margin-bottom: 24px; }
+  #access-denied a {
+    display: inline-block;
+    background: linear-gradient(135deg, var(--gold), var(--gold-light));
+    color: var(--black); border-radius: 10px; padding: 14px 32px;
+    font-family: 'Bebas Neue', sans-serif; font-size: 1.1rem;
+    text-decoration: none;
+  }
+
+  /* ============================================================
+     MAIN CONTENT (caché par défaut)
+     ============================================================ */
+  #main-content { display: none; }
+
+  /* ============================================================
+     NAV FORMATION
+     ============================================================ */
+  .formation-nav {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 500;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 24px;
+    background: rgba(10,10,10,0.95); backdrop-filter: blur(12px);
+    border-bottom: 1px solid rgba(201,168,76,0.15);
+  }
+  .nav-logo {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.2rem; color: var(--gold); letter-spacing: 0.1em;
+  }
+  .nav-user {
+    font-size: 0.78rem; color: var(--text-muted);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .nav-user span { color: var(--gold); font-weight: 600; }
+
+  /* TABS */
+  .tabs-bar {
+    position: fixed; top: 53px; left: 0; right: 0; z-index: 499;
+    display: flex; background: rgba(10,10,10,0.95);
+    border-bottom: 1px solid var(--gray2);
+    backdrop-filter: blur(12px);
+    overflow-x: auto;
+  }
+  .tab-btn {
+    flex: 1; min-width: 160px; padding: 14px 20px;
+    font-family: 'Inter', sans-serif; font-size: 0.82rem;
+    font-weight: 600; color: var(--text-muted);
+    border: none; background: transparent;
+    cursor: pointer; border-bottom: 2px solid transparent;
+    transition: color 0.2s, border-color 0.2s;
+    white-space: nowrap; text-align: center;
+  }
+  .tab-btn.active { color: var(--gold); border-bottom-color: var(--gold); }
+  .tab-btn:hover { color: var(--white); }
+
+  /* ============================================================
+     CONTENT WRAPPER
+     ============================================================ */
+  .content-wrapper {
+    padding-top: 100px; /* nav + tabs */
+    background: var(--black); color: var(--white);
+    font-family: 'Inter', sans-serif; line-height: 1.6;
+  }
+
+  /* Formation panel */
+  .formation-panel { display: none; }
+  .formation-panel.active { display: block; }
+
+  /* ============================================================
+     STYLES FORMATION INSTAGRAM (Panneau 1)
+     ============================================================ */
+  .hero {
+    min-height: calc(100vh - 100px);
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center; text-align: center;
+    padding: 60px 20px 40px;
+    background: radial-gradient(ellipse at 50% 0%, #1a1200 0%, var(--black) 70%);
+    position: relative; overflow: hidden;
+  }
+  .hero::before {
+    content: ''; position: absolute; top: -40%; left: 50%; transform: translateX(-50%);
+    width: 600px; height: 600px;
+    background: radial-gradient(circle, rgba(201,168,76,0.12) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .badge {
+    display: inline-block; background: rgba(201,168,76,0.15);
+    border: 1px solid rgba(201,168,76,0.4); color: var(--gold);
+    font-size: 0.75rem; font-weight: 600; letter-spacing: 0.15em;
+    text-transform: uppercase; padding: 6px 18px; border-radius: 100px; margin-bottom: 28px;
+  }
+  .hero h1 {
+    font-family: 'Bebas Neue', sans-serif; font-size: clamp(3rem, 9vw, 6.5rem);
+    line-height: 0.95; letter-spacing: 0.02em; color: var(--white); margin-bottom: 12px;
+  }
+  .hero h1 span { color: var(--gold); }
+  .hero-sub { font-size: clamp(1rem, 2.5vw, 1.2rem); color: var(--text-muted); max-width: 540px; margin: 20px auto 0; }
+  .price-badge {
+    margin: 36px auto 0; display: inline-flex; align-items: center; gap: 14px;
+    background: var(--gray); border: 1px solid var(--gray2); border-radius: 16px; padding: 18px 30px;
+  }
+  .price-main { font-family: 'Bebas Neue', sans-serif; font-size: 3.2rem; color: var(--gold); line-height: 1; }
+  .price-desc { font-size: 0.85rem; color: var(--text-muted); text-align: left; }
+  .price-desc strong { color: var(--white); display: block; }
+  .scroll-arrow { margin-top: 48px; animation: bounce 2s infinite; color: var(--gold); font-size: 1.5rem; }
+  @keyframes bounce { 0%,100% { transform: translateY(0); } 50% { transform: translateY(8px); } }
+  .hero-layout { display: flex; flex-direction: column; align-items: center; width: 100%; }
+  .hero-visual { width: 100%; max-width: 340px; margin: 44px auto 0; }
+  @media (min-width: 860px) {
+    .hero-layout { flex-direction: row; justify-content: center; gap: 60px; text-align: left; max-width: 1000px; margin: 0 auto; }
+    .hero-text { max-width: 440px; }
+    .hero-visual { margin-top: 0; }
+  }
+
+  section { padding: 80px 20px; max-width: 780px; margin: 0 auto; }
+  .section-label { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; color: var(--gold); margin-bottom: 14px; }
+  h2 { font-family: 'Bebas Neue', sans-serif; font-size: clamp(2rem, 5vw, 3rem); line-height: 1.05; margin-bottom: 20px; }
+  h2 span { color: var(--gold); }
+
+  .steps { display: flex; flex-direction: column; gap: 0; margin-top: 36px; }
+  .step { display: flex; gap: 20px; position: relative; padding-bottom: 36px; }
+  .step:last-child { padding-bottom: 0; }
+  .step-line { display: flex; flex-direction: column; align-items: center; }
+  .step-num {
+    width: 42px; height: 42px; border-radius: 50%; background: var(--gold); color: var(--black);
+    font-family: 'Bebas Neue', sans-serif; font-size: 1.3rem; display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  .step-connector { width: 2px; flex: 1; background: linear-gradient(to bottom, var(--gold), transparent); margin-top: 6px; }
+  .step:last-child .step-connector { display: none; }
+  .step-body { padding-top: 8px; }
+  .step-body h3 { font-size: 1.05rem; font-weight: 700; margin-bottom: 6px; color: var(--white); }
+  .step-body p { color: var(--text-muted); font-size: 0.92rem; }
+
+  .modules { display: flex; flex-direction: column; gap: 12px; margin-top: 30px; }
+  .module { background: var(--gray); border: 1px solid var(--gray2); border-radius: 12px; padding: 18px 22px; display: flex; align-items: flex-start; gap: 14px; }
+  .module-icon { font-size: 1.4rem; flex-shrink: 0; margin-top: 2px; }
+  .module h4 { font-size: 0.95rem; font-weight: 600; margin-bottom: 3px; }
+  .module p { font-size: 0.83rem; color: var(--text-muted); }
+
+  /* ============================================================
+     STYLES FORMATION ENTREPRENEUR PLUS (Panneau 2)
+     ============================================================ */
+  .ep-nav-inner {
+    position: relative; top: 0; display: flex; align-items: center; justify-content: space-between;
+    padding: 16px 32px;
+    background: rgba(201,168,76,0.04);
+    border-bottom: 1px solid rgba(201,168,76,0.1);
+  }
+  .ep-nav-logo { font-family: 'Bebas Neue', sans-serif; font-size: 1.2rem; color: var(--gold); letter-spacing: 0.1em; }
+  .ep-nav-badge { font-size: 0.75rem; color: var(--text-muted); border: 1px solid var(--gray2); border-radius: 100px; padding: 4px 12px; }
+
+  .ep-hero {
+    min-height: calc(100vh - 100px);
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center; text-align: center;
+    padding: 60px 24px 60px;
+    background: radial-gradient(ellipse at 50% 0%, #1a1200 0%, var(--black) 65%);
+  }
+  .ep-hero h1 {
+    font-family: 'Bebas Neue', sans-serif; font-size: clamp(3.5rem, 10vw, 7rem);
+    line-height: 0.92; letter-spacing: 0.02em; color: var(--white); margin-bottom: 24px;
+  }
+  .ep-hero h1 span { color: var(--gold); }
+  .ep-hero-sub { font-size: clamp(1rem, 2vw, 1.15rem); color: var(--text-muted); max-width: 520px; margin: 0 auto 40px; }
+
+  .ep-section { padding: 90px 24px; max-width: 820px; margin: 0 auto; }
+  .ep-section-label { font-size: 0.68rem; font-weight: 700; letter-spacing: 0.22em; text-transform: uppercase; color: var(--gold); margin-bottom: 14px; }
+  .ep-section h2 { font-family: 'Bebas Neue', sans-serif; font-size: clamp(2.2rem, 5vw, 3.2rem); line-height: 1.02; margin-bottom: 16px; }
+  .ep-section h2 span { color: var(--gold); }
+  .ep-intro { color: var(--text-muted); font-size: 1rem; max-width: 640px; margin-bottom: 48px; }
+
+  .ep-modules-grid { display: grid; grid-template-columns: 1fr; gap: 16px; margin-top: 36px; }
+  @media (min-width: 640px) { .ep-modules-grid { grid-template-columns: 1fr 1fr; } }
+  .ep-module-card {
+    background: var(--gray); border: 1px solid var(--gray2);
+    border-radius: 16px; padding: 28px 24px; transition: border-color 0.2s;
+  }
+  .ep-module-card:hover { border-color: rgba(201,168,76,0.4); }
+  .ep-module-num { font-family: 'Bebas Neue', sans-serif; font-size: 2.5rem; color: rgba(201,168,76,0.25); line-height: 1; margin-bottom: 10px; }
+  .ep-module-card h3 { font-size: 1rem; font-weight: 700; margin-bottom: 8px; color: var(--white); }
+  .ep-module-card p { font-size: 0.87rem; color: var(--text-muted); line-height: 1.6; }
+  .ep-module-tag { display: inline-block; font-size: 0.65rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--gold); background: rgba(201,168,76,0.1); border-radius: 100px; padding: 3px 10px; margin-bottom: 12px; }
+
+  .ep-lesson { border-left: 2px solid var(--gray2); padding-left: 28px; margin-bottom: 40px; position: relative; }
+  .ep-lesson::before {
+    content: ''; position: absolute; left: -6px; top: 4px;
+    width: 10px; height: 10px; border-radius: 50%;
+    background: var(--gold); border: 2px solid var(--black);
+  }
+  .ep-lesson h3 { font-size: 1.05rem; font-weight: 700; color: var(--white); margin-bottom: 10px; }
+  .ep-lesson p { font-size: 0.9rem; color: var(--text-muted); margin-bottom: 12px; }
+  .ep-list { list-style: none; display: flex; flex-direction: column; gap: 6px; }
+  .ep-list li { font-size: 0.87rem; color: var(--text-muted); padding-left: 18px; position: relative; }
+  .ep-list li::before { content: '→'; position: absolute; left: 0; color: var(--gold); font-size: 0.8rem; }
+
+  .tip-box {
+    background: rgba(201,168,76,0.06); border: 1px solid rgba(201,168,76,0.2);
+    border-radius: 12px; padding: 20px 24px; margin: 20px 0;
+    display: flex; gap: 14px; align-items: flex-start;
+  }
+  .tip-icon { font-size: 1.3rem; flex-shrink: 0; margin-top: 2px; }
+  .tip-box p { font-size: 0.88rem; color: var(--text-muted); line-height: 1.6; }
+  .tip-box strong { color: var(--gold); }
+
+  .ep-divider { height: 1px; background: linear-gradient(to right, transparent, var(--gray2), transparent); margin: 0 auto; max-width: 820px; }
+
+  .data-table { width: 100%; border-collapse: collapse; margin-top: 24px; font-size: 0.88rem; }
+  .data-table th { text-align: left; padding: 10px 16px; color: var(--gold); font-size: 0.7rem; letter-spacing: 0.12em; text-transform: uppercase; border-bottom: 1px solid var(--gray2); }
+  .data-table td { padding: 14px 16px; border-bottom: 1px solid rgba(42,42,42,0.6); color: var(--text-muted); vertical-align: top; }
+  .data-table tr:last-child td { border-bottom: none; }
+  .data-table td:first-child { color: var(--white); font-weight: 600; }
+
+  footer { text-align: center; padding: 40px 20px; color: var(--text-muted); font-size: 0.78rem; border-top: 1px solid var(--gray2); }
+</style>
+</head>
+<body>
+
+<!-- WATERMARK (rempli dynamiquement par JS) -->
+<div id="watermark" aria-hidden="true">
+  <div id="watermark-text"></div>
+</div>
+
+<!-- LOADING -->
+<div id="loading-screen">
+  <div class="loading-logo">Herosmentalite</div>
+  <div class="loading-spinner"></div>
+</div>
+
+<!-- ACCESS DENIED -->
+<div id="access-denied">
+  <div style="font-size:3rem;">🔒</div>
+  <h2>Accès refusé</h2>
+  <p>Tu n'as pas accès à cette formation.<br>Achète ta formation pour obtenir un code d'accès.</p>
+  <a href="/">Retourner à la page d'accès</a>
+</div>
+
+<!-- CONTENU PRINCIPAL -->
+<div id="main-content">
+
+  <!-- NAV PRINCIPALE -->
+  <nav class="formation-nav">
+    <div class="nav-logo">Herosmentalite</div>
+    <div class="nav-user">🔐 <span id="user-name">...</span></div>
+  </nav>
+
+  <!-- TABS -->
+  <div class="tabs-bar">
+    <button class="tab-btn active" onclick="showTab('instagram')" id="tab-instagram">
+      📱 Formation Instagram Anonyme
+    </button>
+    <button class="tab-btn" onclick="showTab('entrepreneur')" id="tab-entrepreneur">
+      🚀 Formation Entrepreneur Plus
+    </button>
+  </div>
+
+  <div class="content-wrapper">
+
+    <!-- =====================================================
+         PANNEAU 1 : FORMATION INSTAGRAM ANONYME
+         ===================================================== -->
+    <div class="formation-panel active" id="panel-instagram">
+
+      <div class="hero">
+        <div class="hero-layout">
+          <div class="hero-text">
+            <div class="badge">🎭 Formation Exclusive – Herosmentalite</div>
+            <h1>Construis ton<br>Instagram<br><span>Anonyme</span></h1>
+            <p class="hero-sub">Crée un compte business, attire des abonnés engagés et génère tes premiers revenus — sans jamais montrer ton visage.</p>
+            <div class="price-badge">
+              <div class="price-main">✅</div>
+              <div class="price-desc"><strong>Formation débloquée</strong>Lis tout le contenu ci-dessous</div>
+            </div>
+          </div>
+          <div class="hero-visual">
+            <svg viewBox="0 0 420 480" fill="none" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-width:340px;">
+              <defs>
+                <clipPath id="phoneClip"><rect x="140" y="80" width="140" height="270" rx="18"/></clipPath>
+                <clipPath id="screenClip"><rect x="145" y="95" width="130" height="250" rx="10"/></clipPath>
+              </defs>
+              <rect x="140" y="80" width="140" height="270" rx="18" fill="#111" stroke="#C9A84C" stroke-width="1.5"/>
+              <rect x="145" y="95" width="130" height="250" rx="10" fill="#0a0a0a"/>
+              <rect x="195" y="84" width="30" height="4" rx="2" fill="#222"/>
+              <!-- Instagram UI -->
+              <rect x="145" y="95" width="130" height="30" fill="#111"/>
+              <text x="190" y="116" text-anchor="middle" font-family="Arial" font-size="7" font-weight="bold" fill="#f5f5f0">Instagram</text>
+              <text x="255" y="116" text-anchor="middle" font-family="Arial" font-size="11" fill="#C9A84C">✦</text>
+              <!-- Profile -->
+              <rect x="145" y="125" width="130" height="100" fill="#0a0a0a"/>
+              <text x="210" y="133" text-anchor="middle" font-family="Arial" font-size="9" font-weight="bold" fill="#f5f5f0">herosmentalite</text>
+              <circle cx="175" cy="168" r="18" fill="#1a1a1a" stroke="#C9A84C" stroke-width="2"/>
+              <text x="175" y="174" text-anchor="middle" font-family="Arial" font-size="13" font-weight="bold" fill="#C9A84C">HM</text>
+              <text x="215" y="158" text-anchor="middle" font-family="Arial" font-size="7" font-weight="bold" fill="#f5f5f0">5 391</text>
+              <text x="215" y="167" text-anchor="middle" font-family="Arial" font-size="6" fill="#888">followers</text>
+              <text x="248" y="158" text-anchor="middle" font-family="Arial" font-size="7" font-weight="bold" fill="#f5f5f0">97</text>
+              <text x="248" y="167" text-anchor="middle" font-family="Arial" font-size="6" fill="#888">posts</text>
+              <text x="210" y="182" text-anchor="middle" font-family="Arial" font-size="6" fill="#C9A84C">💰 Liberté financière</text>
+              <text x="210" y="192" text-anchor="middle" font-family="Arial" font-size="6" fill="#888">🧠 Conseils business quotidiens</text>
+              <rect x="170" y="207" width="80" height="13" rx="4" fill="#C9A84C"/>
+              <text x="210" y="217" text-anchor="middle" font-family="Arial" font-size="7" font-weight="bold" fill="#000">S'abonner</text>
+              <!-- Grid -->
+              <rect x="146" y="225" width="40" height="38" rx="2" fill="#1e1e1e"/><text x="166" y="248" text-anchor="middle" font-size="16">💼</text>
+              <rect x="189" y="225" width="40" height="38" rx="2" fill="#1e1e1e"/><text x="209" y="248" text-anchor="middle" font-size="16">💰</text>
+              <rect x="232" y="225" width="42" height="38" rx="2" fill="#1e1e1e"/><text x="253" y="248" text-anchor="middle" font-size="16">🧠</text>
+              <rect x="146" y="266" width="40" height="38" rx="2" fill="#1e1e1e"/><text x="166" y="289" text-anchor="middle" font-size="16">🚀</text>
+              <rect x="189" y="266" width="40" height="38" rx="2" fill="#1a1a1a" stroke="#C9A84C" stroke-width="1" stroke-opacity="0.5"/><text x="209" y="289" text-anchor="middle" font-size="16">👑</text>
+              <rect x="232" y="266" width="42" height="38" rx="2" fill="#1e1e1e"/><text x="253" y="289" text-anchor="middle" font-size="16">📈</text>
+              <!-- Anon badge -->
+              <circle cx="270" cy="148" r="24" fill="#0a0a0a" stroke="#C9A84C" stroke-width="1.5"/>
+              <text x="270" y="156" text-anchor="middle" font-size="20">🎭</text>
+              <!-- Labels -->
+              <rect x="8" y="195" width="95" height="32" rx="10" fill="#1a1a1a" stroke="#C9A84C" stroke-width="1" stroke-opacity="0.5"/>
+              <text x="55" y="209" text-anchor="middle" font-family="Arial" font-size="7" font-weight="bold" fill="#C9A84C">ANONYME</text>
+              <text x="55" y="221" text-anchor="middle" font-family="Arial" font-size="6.5" fill="#888">Zéro visage</text>
+              <rect x="318" y="195" width="95" height="32" rx="10" fill="#1a1a1a" stroke="#C9A84C" stroke-width="1" stroke-opacity="0.5"/>
+              <text x="365" y="209" text-anchor="middle" font-family="Arial" font-size="7" font-weight="bold" fill="#C9A84C">BUSINESS</text>
+              <text x="365" y="221" text-anchor="middle" font-family="Arial" font-size="6.5" fill="#888">100% stratégie</text>
+            </svg>
+          </div>
+        </div>
+        <div class="scroll-arrow">↓</div>
+      </div>
+
+      <!-- PROGRAMME -->
+      <section>
+        <div class="section-label">Le Programme</div>
+        <h2>Ce que tu vas<br><span>apprendre</span></h2>
+        <div class="steps">
+          <div class="step">
+            <div class="step-line"><div class="step-num">1</div><div class="step-connector"></div></div>
+            <div class="step-body"><h3>Créer ton compte Instagram anonyme</h3><p>Choix du pseudo, configuration du profil et de la bio — sans jamais exposer ton identité. Exactement comme le fait Herosmentalite avec le logo HM.</p></div>
+          </div>
+          <div class="step">
+            <div class="step-line"><div class="step-num">2</div><div class="step-connector"></div></div>
+            <div class="step-body"><h3>Trouver ta niche business et entrepreneuriat</h3><p>Comment te positionner sur des thèmes puissants : liberté financière, conseils business, entrepreneuriat, mindset de gagnant — pour attirer une communauté engagée.</p></div>
+          </div>
+          <div class="step">
+            <div class="step-line"><div class="step-num">3</div><div class="step-connector"></div></div>
+            <div class="step-body"><h3>Créer du contenu sans montrer ton visage</h3><p>Templates de Reels, carrousels, citations business — tous les formats qui performent, inspirés des 97 publications et 19,2M de vues de Herosmentalite.</p></div>
+          </div>
+          <div class="step">
+            <div class="step-line"><div class="step-num">4</div><div class="step-connector"></div></div>
+            <div class="step-body"><h3>Publier régulièrement et gagner des abonnés</h3><p>Le planning de publication, les outils gratuits pour automatiser et croître organiquement jusqu'à tes premiers milliers de followers.</p></div>
+          </div>
+          <div class="step">
+            <div class="step-line"><div class="step-num">5</div><div class="step-connector"></div></div>
+            <div class="step-body"><h3>Monétiser ta page et devenir financièrement libre</h3><p>Les premières stratégies pour rentabiliser ta page : vente de formations, affiliation, partenariats — sans avoir besoin de montrer ton visage.</p></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- INCLUS -->
+      <section style="padding-top: 0;">
+        <div class="section-label">Inclus dans la formation</div>
+        <h2>Tout ce que<br><span>tu reçois</span></h2>
+        <div class="modules">
+          <div class="module"><div class="module-icon">🎯</div><div><h4>Guide étape par étape complet</h4><p>De la création du compte anonyme jusqu'à ta première vente — chaque étape détaillée et illustrée.</p></div></div>
+          <div class="module"><div class="module-icon">📈</div><div><h4>Analyse des contenus Herosmentalite</h4><p>On décortique les publications qui ont généré 19,2M de vues — les formats, les hooks, les captions qui convertissent.</p></div></div>
+          <div class="module"><div class="module-icon">🗓️</div><div><h4>Planning de publication 30 jours</h4><p>Un calendrier prêt à l'emploi avec des idées de contenu business et entrepreneuriat pour ne jamais tomber en panne.</p></div></div>
+          <div class="module"><div class="module-icon">💰</div><div><h4>Stratégies de monétisation sans visage</h4><p>Comment vendre des formations, faire de l'affiliation et signer des partenariats depuis un compte 100% anonyme.</p></div></div>
+        </div>
+      </section>
+
+      <footer style="border-top: 1px solid var(--gray2);">
+        <p>© 2025 Herosmentalite · Formation Instagram Anonyme · Tous droits réservés</p>
+        <p style="margin-top:6px; font-size:0.72rem; color:#555;">Contenu protégé — accès personnel non transférable</p>
+      </footer>
+    </div>
+
+    <!-- =====================================================
+         PANNEAU 2 : FORMATION ENTREPRENEUR PLUS
+         ===================================================== -->
+    <div class="formation-panel" id="panel-entrepreneur">
+
+      <div class="ep-nav-inner">
+        <div class="ep-nav-logo">Herosmentalite</div>
+        <div class="ep-nav-badge">Formation Entrepreneur Plus</div>
+      </div>
+
+      <div class="ep-hero">
+        <div class="badge">⚡ Formation Exclusive – Herosmentalite</div>
+        <h1 class="ep-hero" style="font-family:'Bebas Neue',sans-serif;font-size:clamp(3.5rem,10vw,7rem);line-height:0.92;letter-spacing:0.02em;color:var(--white);margin-bottom:24px;background:none;min-height:0;padding:0;display:block;">Deviens<br><span style="color:var(--gold);">Entrepreneur</span><br>Plus</h1>
+        <p class="ep-hero-sub">Construis un compte Instagram anonyme et monétisable dans la niche entrepreneuriat — liberté financière, mindset, business — sans jamais montrer ton visage.</p>
+
+        <div style="display:flex;justify-content:center;gap:32px;flex-wrap:wrap;margin-bottom:36px;">
+          <div style="text-align:center;"><div style="font-family:'Bebas Neue',sans-serif;font-size:2rem;color:var(--gold);line-height:1;">+1M</div><div style="font-size:0.72rem;color:var(--text-muted);letter-spacing:0.08em;text-transform:uppercase;">Vues / mois</div></div>
+          <div style="width:1px;background:var(--gray2);"></div>
+          <div style="text-align:center;"><div style="font-family:'Bebas Neue',sans-serif;font-size:2rem;color:var(--gold);line-height:1;">5K</div><div style="font-size:0.72rem;color:var(--text-muted);letter-spacing:0.08em;text-transform:uppercase;">Abonnés actifs</div></div>
+          <div style="width:1px;background:var(--gray2);"></div>
+          <div style="text-align:center;"><div style="font-family:'Bebas Neue',sans-serif;font-size:2rem;color:var(--gold);line-height:1;">0€</div><div style="font-size:0.72rem;color:var(--text-muted);letter-spacing:0.08em;text-transform:uppercase;">Pub payante</div></div>
+          <div style="width:1px;background:var(--gray2);"></div>
+          <div style="text-align:center;"><div style="font-family:'Bebas Neue',sans-serif;font-size:2rem;color:var(--gold);line-height:1;">100%</div><div style="font-size:0.72rem;color:var(--text-muted);letter-spacing:0.08em;text-transform:uppercase;">Anonyme</div></div>
+        </div>
+
+        <div style="margin-top:20px;color:var(--text-muted);font-size:0.8rem;animation:bounce 2s infinite;">↓</div>
+      </div>
+
+      <div class="ep-divider"></div>
+
+      <!-- MODULE 1 -->
+      <div class="ep-section">
+        <div class="ep-section-label">Module 1</div>
+        <h2>Créer ton compte<br><span>Instagram Anonyme</span></h2>
+        <p class="ep-intro">La fondation. Un profil bien construit dès le départ te fait économiser des semaines d'erreurs. Voici exactement comment configurer ton compte pour paraître professionnel — sans jamais exposer ton identité.</p>
+
+        <div class="ep-lesson">
+          <h3>1.1 — Choisir le bon pseudo</h3>
+          <p>Ton pseudo est ta marque. Il doit être mémorable, crédible, et orienté vers ta niche business ou entrepreneuriat.</p>
+          <div class="tip-box"><div class="tip-icon">💡</div><p><strong>Formule qui marche :</strong> [Mot fort] + [Concept] — par exemple : <em>HerosMentalite, WealthMindset, EmpireBuilder, LiberteFinanciere.</em> Évite les underscores ou chiffres inutiles.</p></div>
+          <ul class="ep-list">
+            <li>Choisis un nom qui évoque l'aspiration de ton audience (richesse, liberté, succès, discipline)</li>
+            <li>Vérifie la disponibilité sur Instagram, TikTok et YouTube en même temps</li>
+            <li>Garde-le court : 3 à 15 caractères maximum pour être facilement mémorable</li>
+            <li>Évite les accents — difficile à taper pour un public international</li>
+          </ul>
+        </div>
+
+        <div class="ep-lesson">
+          <h3>1.2 — Configurer le profil sans visage</h3>
+          <p>La photo de profil, la bio et le nom d'affichage doivent capter l'attention et inspirer confiance sans révéler qui tu es.</p>
+          <ul class="ep-list">
+            <li>Photo de profil : logo sur fond noir, initiales stylisées, ou icône abstraite</li>
+            <li>Nom d'affichage : même chose que le pseudo ou une variante claire</li>
+            <li>Bio : 3 lignes max — qui tu aides, comment tu les aides, appel à l'action</li>
+            <li>Lien en bio : renvoie vers ta formation, ta newsletter ou ton store</li>
+          </ul>
+          <div class="tip-box"><div class="tip-icon">🎭</div><p><strong>Le secret de Herosmentalite :</strong> Le logo "HM" en doré sur fond noir crée une identité immédiatement reconnaissable sans révéler une seule information personnelle. Copie cette mécanique pour ta propre marque.</p></div>
+        </div>
+
+        <div class="ep-lesson">
+          <h3>1.3 — Paramètres techniques à configurer dès le départ</h3>
+          <ul class="ep-list">
+            <li>Passe en compte professionnel (Créateur de contenu) pour accéder aux statistiques</li>
+            <li>Active le compte pro dans Paramètres → Compte → Passer au compte professionnel</li>
+            <li>Désactive "Activité" pour que personne ne voie quand tu es connecté</li>
+            <li>Catégorie : sélectionne "Blogueur/influenceur" ou "Entrepreneur"</li>
+            <li>Email de contact : crée une adresse dédiée à ce projet</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="ep-divider"></div>
+
+      <!-- MODULE 2 -->
+      <div class="ep-section">
+        <div class="ep-section-label">Module 2</div>
+        <h2>Trouver ta <span>Niche</span><br>Business Gagnante</h2>
+        <p class="ep-intro">La niche décide de tout. Une bonne niche te donne une audience ciblée, des contenus évidents à créer, et une monétisation facile.</p>
+
+        <div class="ep-lesson">
+          <h3>2.1 — Les niches les plus rentables sur Instagram</h3>
+          <div style="display:flex;flex-direction:column;gap:14px;margin-top:16px;">
+            <div style="background:var(--gray);border:1px solid var(--gray2);border-radius:14px;padding:20px 20px 16px;position:relative;overflow:hidden;">
+              <div style="position:absolute;top:0;left:0;width:4px;height:100%;background:var(--gold);"></div>
+              <div style="padding-left:12px;">
+                <div style="font-size:1rem;font-weight:700;color:var(--white);margin-bottom:8px;">💰 Liberté financière <span style="font-size:0.78rem;color:var(--gold);background:rgba(201,168,76,0.1);border-radius:100px;padding:3px 10px;margin-left:8px;">⭐⭐⭐</span></div>
+                <div style="font-size:0.83rem;color:var(--text-muted);">Audience : 18–35 ans, employés qui veulent sortir du salariat | Monétisation : Formations, coaching, affiliation</div>
+              </div>
+            </div>
+            <div style="background:var(--gray);border:1px solid rgba(201,168,76,0.4);border-radius:14px;padding:20px 20px 16px;position:relative;overflow:hidden;">
+              <div style="position:absolute;top:0;left:0;width:4px;height:100%;background:var(--gold-light);"></div>
+              <div style="padding-left:12px;">
+                <div style="font-size:1rem;font-weight:700;color:var(--white);margin-bottom:8px;">🚀 Entrepreneuriat / Business online <span style="font-size:0.65rem;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:var(--black);background:var(--gold);border-radius:100px;padding:3px 12px;margin-left:8px;">⭐⭐⭐⭐ RECOMMANDÉ</span></div>
+                <div style="font-size:0.83rem;color:var(--text-muted);">Audience : Entrepreneurs débutants | Monétisation : Coaching, outils (affiliation SaaS)</div>
+              </div>
+            </div>
+            <div style="background:var(--gray);border:1px solid var(--gray2);border-radius:14px;padding:20px 20px 16px;position:relative;overflow:hidden;">
+              <div style="position:absolute;top:0;left:0;width:4px;height:100%;background:#888;"></div>
+              <div style="padding-left:12px;">
+                <div style="font-size:1rem;font-weight:700;color:var(--white);margin-bottom:8px;">🧠 Mindset / Discipline <span style="font-size:0.78rem;color:var(--gold);background:rgba(201,168,76,0.1);border-radius:100px;padding:3px 10px;margin-left:8px;">⭐⭐</span></div>
+                <div style="font-size:0.83rem;color:var(--text-muted);">Audience : Étudiants, jeunes actifs | Monétisation : Formations, e-books, membership</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="ep-lesson" style="margin-top:40px;">
+          <h3>2.2 — Analyser la concurrence pour se différencier</h3>
+          <ul class="ep-list">
+            <li>Cherche les 5 plus gros comptes de ta niche → note leurs 10 derniers posts</li>
+            <li>Identifie leurs formats les plus performants (Reels vs Carrousels vs Citations)</li>
+            <li>Repère ce qu'ils NE font PAS — c'est ton espace de différenciation</li>
+            <li>Adapte leur formule à ton style et ta voix éditoriale</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="ep-divider"></div>
+
+      <!-- MODULE 3 -->
+      <div class="ep-section">
+        <div class="ep-section-label">Module 3</div>
+        <h2>Créer du Contenu<br><span>Sans Montrer ton Visage</span></h2>
+        <p class="ep-intro">Le contenu est ton moteur de croissance. Voici les formats qui génèrent des vues et des abonnés dans la niche business.</p>
+
+        <div class="ep-lesson">
+          <h3>3.1 — Les 4 formats qui performent sans visage</h3>
+          <div class="ep-modules-grid" style="margin-top:0;">
+            <div class="ep-module-card"><div class="ep-module-tag">Format #1</div><div class="ep-module-num">01</div><h3>Reels avec texte animé</h3><p>Fond noir + texte doré animé + musique motivante. Script de 15 à 30 secondes. Outil : CapCut (gratuit).</p></div>
+            <div class="ep-module-card"><div class="ep-module-tag">Format #2</div><div class="ep-module-num">02</div><h3>Carrousels pédagogiques</h3><p>5 à 10 slides avec un conseil par slide. Slide 1 = hook choc. Dernière slide = CTA. Outil : Canva (gratuit).</p></div>
+            <div class="ep-module-card"><div class="ep-module-tag">Format #3</div><div class="ep-module-num">03</div><h3>Citations business</h3><p>Fond épuré + citation inspirante + ta marque. Format le plus simple, excellente portée organique.</p></div>
+            <div class="ep-module-card"><div class="ep-module-tag">Format #4</div><div class="ep-module-num">04</div><h3>Reels voix off</h3><p>Tes mains ou un écran en fond vidéo + ta voix en narration. Zéro visage, 100% valeur.</p></div>
+          </div>
+        </div>
+
+        <div class="ep-lesson" style="margin-top:40px;">
+          <h3>3.2 — La structure d'un Reel qui accroche</h3>
+          <ul class="ep-list">
+            <li><strong>0–2 sec (Hook) :</strong> Phrase-choc qui stoppe le scroll</li>
+            <li><strong>2–20 sec (Valeur) :</strong> Livres le conseil, l'info, la stratégie</li>
+            <li><strong>20–27 sec (Conséquence) :</strong> Ce que ça change si tu appliques</li>
+            <li><strong>27–30 sec (CTA) :</strong> "Suis ce compte pour plus de conseils business"</li>
+          </ul>
+          <div class="tip-box"><div class="tip-icon">⚡</div><p><strong>Hooks qui marchent :</strong> "Ce que les riches savent et que tu ignores…", "Pourquoi tu ne seras jamais riche si tu fais ça…"</p></div>
+        </div>
+
+        <div class="ep-lesson">
+          <h3>3.3 — Outils gratuits pour créer</h3>
+          <table class="data-table">
+            <thead><tr><th>Outil</th><th>Usage</th><th>Coût</th></tr></thead>
+            <tbody>
+              <tr><td>CapCut</td><td>Montage Reels avec texte animé</td><td>Gratuit</td></tr>
+              <tr><td>Canva</td><td>Carrousels, citations, miniatures</td><td>Gratuit</td></tr>
+              <tr><td>Pexels / Pixabay</td><td>Vidéos de fond libres de droits</td><td>Gratuit</td></tr>
+              <tr><td>ChatGPT</td><td>Générer des scripts et idées</td><td>Gratuit</td></tr>
+              <tr><td>Later / Buffer</td><td>Planifier et programmer les posts</td><td>Gratuit</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="ep-divider"></div>
+
+      <!-- MODULE 4 -->
+      <div class="ep-section">
+        <div class="ep-section-label">Module 4</div>
+        <h2>Publier Régulièrement<br><span>&amp; Gagner des Abonnés</span></h2>
+        <p class="ep-intro">La régularité bat le talent. Un compte qui publie 5 fois par semaine écrase systématiquement un compte qui publie du "contenu parfait" une fois par mois.</p>
+
+        <div class="ep-lesson">
+          <h3>4.1 — Planning de publication 30 jours</h3>
+          <table class="data-table">
+            <thead><tr><th>Jour</th><th>Format</th><th>Thème</th></tr></thead>
+            <tbody>
+              <tr><td>Lundi</td><td>Reel texte animé</td><td>Mindset / Motivation semaine</td></tr>
+              <tr><td>Mardi</td><td>Citation business</td><td>Entrepreneur célèbre</td></tr>
+              <tr><td>Mercredi</td><td>Carrousel</td><td>Conseil business pratique</td></tr>
+              <tr><td>Jeudi</td><td>Citation</td><td>Argent / Liberté financière</td></tr>
+              <tr><td>Vendredi</td><td>Reel voix off</td><td>Stratégie business avancée</td></tr>
+              <tr><td>Samedi</td><td>Carrousel</td><td>Erreurs à éviter / Vérités</td></tr>
+              <tr><td>Dimanche</td><td>Reel motivant</td><td>Prépare ta semaine gagnante</td></tr>
+            </tbody>
+          </table>
+          <div class="tip-box" style="margin-top:20px;"><div class="tip-icon">🗓️</div><p><strong>Astuce batch :</strong> Crée tes 7 contenus de la semaine en une seule session de 2–3h le dimanche. Programme avec Later ou Buffer pour publication automatique.</p></div>
+        </div>
+
+        <div class="ep-lesson">
+          <h3>4.2 — Stratégies pour tes 1 000 premiers abonnés</h3>
+          <ul class="ep-list">
+            <li><strong>Hashtags :</strong> Mix petits (10k–100k) + moyens (100k–500k) + grands (+1M) — 5 à 8 max</li>
+            <li><strong>Engagement proactif :</strong> Commente les grands comptes de ta niche (30 min/jour)</li>
+            <li><strong>Collabs :</strong> Propose des collabs Reels à des comptes de taille similaire</li>
+            <li><strong>Stories :</strong> 3 à 5 stories par jour pour rester visible dans l'algorithme</li>
+            <li><strong>Réponds à chaque commentaire</strong> dans les 2h après publication</li>
+          </ul>
+        </div>
+
+        <div class="ep-lesson">
+          <h3>4.3 — Comprendre l'algorithme Instagram</h3>
+          <ul class="ep-list">
+            <li>Le temps de visionnage est le signal #1 pour les Reels</li>
+            <li>Les sauvegardes signalent une valeur élevée — pousse à sauvegarder</li>
+            <li>Les partages sont le signal le plus fort pour la viralité</li>
+            <li>Publie entre 18h et 21h heure locale pour maximiser la portée initiale</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="ep-divider"></div>
+
+      <!-- MODULE 5 -->
+      <div class="ep-section">
+        <div class="ep-section-label">Module 5</div>
+        <h2>Monétiser ta Page<br><span>Sans Montrer ton Visage</span></h2>
+        <p class="ep-intro">La vraie raison pour laquelle tu construis ce compte. Voici les stratégies concrètes pour transformer tes abonnés en revenus — à partir de 1 000 followers.</p>
+
+        <div class="ep-lesson">
+          <h3>5.1 — Vente de formations numériques</h3>
+          <p>C'est le modèle le plus scalable. Tu crées une fois, tu vends à l'infini.</p>
+          <ul class="ep-list">
+            <li>Identifie le problème #1 de ton audience</li>
+            <li>Crée une formation PDF ou vidéo qui résout ce problème en 5–10 étapes</li>
+            <li>Prix recommandé pour commencer : 10€ à 47€</li>
+            <li>Plateforme : Gumroad (0% de commission), Stan.store, ou Systeme.io (gratuit)</li>
+            <li>Publie du contenu gratuit qui donne 20% de la valeur → les 80% restants sont dans la formation payante</li>
+          </ul>
+          <div class="tip-box"><div class="tip-icon">💰</div><p><strong>Exemple concret :</strong> Cette formation à 10€ vendue à 100 personnes = 1 000€. À 1 000 abonnés avec 1% de conversion, c'est 100 ventes/mois passifs.</p></div>
+        </div>
+
+        <div class="ep-lesson">
+          <h3>5.2 — Affiliation</h3>
+          <p>Recommande des outils que tu utilises et reçois une commission sur chaque vente.</p>
+          <ul class="ep-list">
+            <li>Systeme.io : jusqu'à 40% de commission récurrente</li>
+            <li>Canva Pro : programme d'affiliation officiel</li>
+            <li>Hostinger / o2switch : 30–60% par vente d'hébergement</li>
+            <li>Stan.store : commissions sur abonnements</li>
+          </ul>
+        </div>
+
+        <div class="ep-lesson">
+          <h3>5.3 — Partenariats de marques</h3>
+          <ul class="ep-list">
+            <li>À partir de 1 000 abonnés : contacte des marques dans ta niche</li>
+            <li>Prépare un media kit avec tes stats : abonnés, vues, taux d'engagement</li>
+            <li>Prix indicatif : 50€–200€ par post sponsorisé à 1k-5k abonnés</li>
+            <li>Plateforme : Kolsquare, Influence4You, ou contact direct sur LinkedIn</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="ep-divider"></div>
+
+      <!-- BONUS SECRET — FORMULE +1M DE VUES -->
+      <div class="ep-section">
+        <div class="ep-section-label">👑 Bonus Secret</div>
+        <h2>La Formule <span>+1M de Vues</span><br>Décortiquée</h2>
+        <p class="ep-intro">Analyse post par post des publications Herosmentalite qui ont explosé. Voici les 5 règles exactes extraites de leurs posts viraux.</p>
+
+        <div class="ep-lesson">
+          <h3>Règle #1 — Le hook qui stoppe le scroll</h3>
+          <p>Les 2 premières lignes décident de tout. Si tu ne captives pas l'attention immédiatement, le reste ne sera jamais lu.</p>
+          <div class="tip-box"><div class="tip-icon">✅</div><p><strong>Post viral (Iran/Chine) :</strong> "En 1979, l'Iran a coupé ses liens avec les États-Unis." → Court. Factuel. Crée immédiatement une question : "Et alors ? Qu'est-ce qui s'est passé ?"</p></div>
+          <div class="tip-box"><div class="tip-icon">✅</div><p><strong>Post viral (Michael Jackson) :</strong> "Michael Jackson a fait quelque chose que personne n'ose faire." → Mystère total. Impossible de ne pas lire la suite.</p></div>
+        </div>
+
+        <div class="ep-lesson">
+          <h3>Règle #2 — Raconter, pas expliquer</h3>
+          <p>La plupart des comptes expliquent des concepts. Les comptes viraux racontent des histoires vraies avec des détails précis.</p>
+          <div class="tip-box"><div class="tip-icon">💡</div><p><strong>Ta règle :</strong> Pour chaque post, trouve UN événement réel avec des détails précis (date, lieu, noms, chiffres). Les détails créent la crédibilité. La crédibilité génère les partages.</p></div>
+        </div>
+
+        <div class="ep-lesson">
+          <h3>Règle #3 — La leçon universelle à la fin</h3>
+          <p>Un post viral ne finit jamais sur un fait. Il finit sur une vérité que tout le monde peut appliquer à sa vie. C'est ce qui pousse à sauvegarder et partager.</p>
+        </div>
+
+        <div class="ep-lesson">
+          <h3>Règle #4 — Les hashtags stratégiques</h3>
+          <table class="data-table">
+            <thead><tr><th>Type</th><th>Rôle</th><th>Volume idéal</th></tr></thead>
+            <tbody>
+              <tr><td>Hashtag du sujet</td><td>Touche les fans du sujet</td><td>+500k</td></tr>
+              <tr><td>Hashtag niche</td><td>Audience engagée et ciblée</td><td>10k–200k</td></tr>
+              <tr><td>Hashtag mindset</td><td>Connecte à la niche business</td><td>100k–500k</td></tr>
+              <tr><td>Hashtag viral</td><td>Boost la portée algorithmique</td><td>+1M</td></tr>
+            </tbody>
+          </table>
+          <div class="tip-box" style="margin-top:16px;"><div class="tip-icon">💡</div><p><strong>Ta règle :</strong> 4 à 6 hashtags maximum. Jamais 30 hashtags génériques — ça dilue ta portée.</p></div>
+        </div>
+
+        <div class="ep-lesson">
+          <h3>Règle #5 — Volume + régularité = le million</h3>
+          <table class="data-table">
+            <thead><tr><th>Fréquence</th><th>Vues moy/post</th><th>Total mensuel</th></tr></thead>
+            <tbody>
+              <tr><td>4 posts/mois</td><td>50 000</td><td>200 000 vues</td></tr>
+              <tr><td>12 posts/mois</td><td>50 000</td><td>600 000 vues</td></tr>
+              <tr><td>20 posts/mois</td><td>50 000</td><td style="color:var(--gold);font-weight:700;">1 000 000 vues ✅</td></tr>
+              <tr><td>20 posts + 1 viral</td><td>200 000+</td><td style="color:var(--gold);font-weight:700;">1 500 000+ vues 🔥</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Formule finale -->
+        <div style="background:linear-gradient(135deg,rgba(201,168,76,0.08),rgba(201,168,76,0.03));border:1px solid rgba(201,168,76,0.35);border-radius:16px;padding:32px 28px;margin-top:40px;">
+          <div class="ep-section-label" style="margin-bottom:12px;">La Formule Complète</div>
+          <h2 style="font-size:clamp(1.6rem,4vw,2.4rem);margin-bottom:20px;">+1 Million de Vues<br><span>en 1 Mois</span></h2>
+          <div style="display:flex;flex-direction:column;gap:14px;">
+            <div style="display:flex;gap:14px;align-items:flex-start;"><div style="width:28px;height:28px;border-radius:50%;background:var(--gold);color:var(--black);font-family:'Bebas Neue',sans-serif;font-size:1rem;display:flex;align-items:center;justify-content:center;flex-shrink:0;">1</div><p style="font-size:0.93rem;color:var(--text-muted);padding-top:3px;"><strong style="color:var(--white);">Hook irrésistible</strong> — 2 premières lignes qui créent une question</p></div>
+            <div style="display:flex;gap:14px;align-items:flex-start;"><div style="width:28px;height:28px;border-radius:50%;background:var(--gold);color:var(--black);font-family:'Bebas Neue',sans-serif;font-size:1rem;display:flex;align-items:center;justify-content:center;flex-shrink:0;">2</div><p style="font-size:0.93rem;color:var(--text-muted);padding-top:3px;"><strong style="color:var(--white);">Histoire vraie avec détails précis</strong> — dates, noms, chiffres, lieux réels</p></div>
+            <div style="display:flex;gap:14px;align-items:flex-start;"><div style="width:28px;height:28px;border-radius:50%;background:var(--gold);color:var(--black);font-family:'Bebas Neue',sans-serif;font-size:1rem;display:flex;align-items:center;justify-content:center;flex-shrink:0;">3</div><p style="font-size:0.93rem;color:var(--text-muted);padding-top:3px;"><strong style="color:var(--white);">Leçon universelle en conclusion</strong> — vérité applicable à la vie de chacun</p></div>
+            <div style="display:flex;gap:14px;align-items:flex-start;"><div style="width:28px;height:28px;border-radius:50%;background:var(--gold);color:var(--black);font-family:'Bebas Neue',sans-serif;font-size:1rem;display:flex;align-items:center;justify-content:center;flex-shrink:0;">4</div><p style="font-size:0.93rem;color:var(--text-muted);padding-top:3px;"><strong style="color:var(--white);">4–6 hashtags stratégiques</strong> — sujet + niche + mindset + viral</p></div>
+            <div style="display:flex;gap:14px;align-items:flex-start;"><div style="width:28px;height:28px;border-radius:50%;background:var(--gold);color:var(--black);font-family:'Bebas Neue',sans-serif;font-size:1rem;display:flex;align-items:center;justify-content:center;flex-shrink:0;">5</div><p style="font-size:0.93rem;color:var(--text-muted);padding-top:3px;"><strong style="color:var(--white);">20 posts/mois minimum</strong> — la régularité accumule les vues</p></div>
+          </div>
+        </div>
+      </div>
+
+      <footer>© 2025 Herosmentalite · Formation Entrepreneur Plus · Tous droits réservés<br><span style="font-size:0.72rem;color:#555;">Contenu protégé — accès personnel non transférable</span></footer>
+    </div>
+
+  </div><!-- /content-wrapper -->
+</div><!-- /main-content -->
+
+<script>
+  const SESSION_SECRET_CLIENT = "herosmentalite-secret-2025-changeme"; // unused client-side
+
+  // ============================================================
+  // PROTECTION
+  // ============================================================
+  // Désactive clic droit
+  document.addEventListener('contextmenu', e => e.preventDefault());
+
+  // Désactive raccourcis clavier dangereux
+  document.addEventListener('keydown', e => {
+    // Bloc: Ctrl+S, Ctrl+U, Ctrl+P, Ctrl+Shift+I, F12, PrintScreen
+    if (
+      (e.ctrlKey && ['s','u','p'].includes(e.key.toLowerCase())) ||
+      (e.ctrlKey && e.shiftKey && ['i','j','c'].includes(e.key.toLowerCase())) ||
+      e.key === 'F12' ||
+      e.key === 'PrintScreen'
+    ) {
+      e.preventDefault();
+      return false;
+    }
+  });
+
+  // Détecte ouverture DevTools (méthode basique)
+  let devtoolsOpen = false;
+  setInterval(() => {
+    const threshold = 160;
+    if (window.outerWidth - window.innerWidth > threshold || window.outerHeight - window.innerHeight > threshold) {
+      if (!devtoolsOpen) {
+        devtoolsOpen = true;
+        document.body.style.filter = 'blur(20px)';
+      }
+    } else {
+      if (devtoolsOpen) {
+        devtoolsOpen = false;
+        document.body.style.filter = '';
+      }
+    }
+  }, 1000);
+
+  // ============================================================
+  // WATERMARK DYNAMIQUE
+  // ============================================================
+  function setWatermark(name) {
+    const line = `${name} · HEROSMENTALITE · ACCÈS PERSONNEL · `.repeat(8);
+    const rows = Array(12).fill(line).join('\n');
+    document.getElementById('watermark-text').textContent = rows;
+  }
+
+  // ============================================================
+  // TABS
+  // ============================================================
+  function showTab(tab) {
+    document.querySelectorAll('.formation-panel').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('panel-' + tab).classList.add('active');
+    document.getElementById('tab-' + tab).classList.add('active');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  // ============================================================
+  // VÉRIFICATION SESSION
+  // ============================================================
+  async function checkAccess() {
+    // Récupère session depuis URL ou sessionStorage
+    const params = new URLSearchParams(window.location.search);
+    const sessionFromUrl = params.get('s');
+    const session = sessionFromUrl || sessionStorage.getItem('hm_session');
+
+    if (!session) {
+      showDenied();
+      return;
+    }
+
+    // Sauvegarde dans sessionStorage
+    sessionStorage.setItem('hm_session', session);
+
+    // Nettoie l'URL
+    if (sessionFromUrl) {
+      window.history.replaceState({}, '', '/formation.html');
+    }
+
+    try {
+      const res = await fetch('/.netlify/functions/check-session', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ session })
+      });
+      const data = await res.json();
+
+      if (data.valid) {
+        // Affiche le nom de l'utilisateur
+        document.getElementById('user-name').textContent = data.name || data.email;
+        // Watermark avec son nom
+        setWatermark((data.name || data.email).toUpperCase());
+        // Affiche le contenu
+        document.getElementById('loading-screen').style.display = 'none';
+        document.getElementById('main-content').style.display = 'block';
+      } else {
+        showDenied();
+      }
+    } catch(e) {
+      // Si la fonction Netlify n'est pas dispo (dev local), vérifie manuellement
+      console.warn('Netlify function not available, checking locally...');
+      showDenied();
+    }
+  }
+
+  function showDenied() {
+    document.getElementById('loading-screen').style.display = 'none';
+    document.getElementById('access-denied').style.display = 'flex';
+    sessionStorage.removeItem('hm_session');
+  }
+
+  // Lance la vérification au chargement
+  window.addEventListener('load', checkAccess);
+</script>
+
+</body>
+</html>
